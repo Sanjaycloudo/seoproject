@@ -1,0 +1,40 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: seo_pro_manager
+      POSTGRES_USER: seopro
+      POSTGRES_PASSWORD: seopro123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - seopro_network
+
+  api:
+    build: .
+    ports:
+      - "3001:3001"
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://seopro:seopro123@postgres:5432/seo_pro_manager
+      JWT_SECRET: your-super-secret-jwt-key-change-this
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      SERP_API_KEY: ${SERP_API_KEY}
+    depends_on:
+      - postgres
+    networks:
+      - seopro_network
+    volumes:
+      - .:/app
+    command: sh -c "sleep 10 && pnpm run migrate && pnpm start"
+
+volumes:
+  postgres_data:
+
+networks:
+  seopro_network:
+    driver: bridge
