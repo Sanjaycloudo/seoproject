@@ -15,7 +15,13 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 export const Header: React.FC = () => {
   const { user, logout } = useAuth();
 
-  const getInitials = (name: string) => {
+  /**
+   * Safely derive initials from a user name.  If the provided name
+   * is undefined or empty the function returns an empty string so that
+   * it does not attempt to call String.split on an undefined value.
+   */
+  const getInitials = (name?: string): string => {
+    if (!name) return '';
     return name
       .split(' ')
       .map((n) => n[0])
@@ -41,7 +47,7 @@ export const Header: React.FC = () => {
             <Button variant="ghost" className="relative h-8 w-8 rounded-full">
               <Avatar className="h-8 w-8">
                 <AvatarFallback className="bg-blue-100 text-blue-700">
-                  {user ? getInitials(user.name) : 'U'}
+                  {user?.name ? getInitials(user.name) : 'U'}
                 </AvatarFallback>
               </Avatar>
             </Button>
@@ -71,3 +77,4 @@ export const Header: React.FC = () => {
     </header>
   );
 };
+

@@ -39,8 +39,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (token) {
         const response = await api.getProfile();
         if (response.data) {
-          setUser(response.data);
+          // The profile endpoint may return the user object at the root
+          // (e.g. { id, email, name }) or nested under a `user` key
+          // (e.g. { user: {...} }).  Normalize the data here so that
+          // the context always stores a plain User object.
+          const data: any = response.data;
+          const normalizedUser = data.user ?? data;
+          setUser(normalizedUser as User);
         } else {
+          // Invalid token or failed request; clear auth state
           localStorage.removeItem('token');
           setToken(null);
         }
@@ -84,3 +91,4 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
+

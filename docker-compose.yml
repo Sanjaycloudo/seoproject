@@ -53,9 +53,9 @@ services:
     container_name: seo-frontend
     ports:
       - "3000:3000"
-    depends_on:
-      backend:
-        condition: service_healthy
+        # depends_on:
+      # backend:
+        #    condition: service_healthy
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0
