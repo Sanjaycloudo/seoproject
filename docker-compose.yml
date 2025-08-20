@@ -1,0 +1,71 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: seo-postgres
+    environment:
+      POSTGRES_DB: seo_manager
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: seo_password_2024
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/src/database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: 
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: seo-backend
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development
+      PORT: 3001
+      HOST: 0.0.0.0
+      DATABASE_URL: postgresql://postgres:seo_password_2024@postgres:5432/seo_manager?sslmode=disable
+      JWT_SECRET: seo_jwt_secret_key_2024_production
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      FRONTEND_URL: http://3.230.135.59:3000
+    volumes:
+      - ./backend/.env:/app/.env
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3001/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  frontend:
+    build: 
+      context: .
+      dockerfile: Dockerfile
+    container_name: seo-frontend
+    ports:
+      - "3000:3000"
+        # depends_on:
+      # backend:
+        #    condition: service_healthy
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+    volumes:
+      - ./dist:/app/dist
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  default:
+    name: seo-network
