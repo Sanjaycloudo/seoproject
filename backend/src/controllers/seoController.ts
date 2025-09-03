@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { Request, Response } from 'express';
 import pool from '../config/database.js';
 import { SerpApiService } from '../services/serpApi.js';
@@ -5,6 +6,40 @@ import { OpenAIService } from '../services/openaiService.js';
 import { AuthRequest } from '../middleware/auth.js';
 import puppeteer from 'puppeteer';
 import * as cheerio from 'cheerio';
+import fs from 'fs';
+import path from 'path';
+
+// Prefer a local Puppeteer cache under /home/ubuntu/.cache/puppeteer,
+// but allow override via env:
+//   - PUPPETEER_CACHE_DIR
+//   - PUPPETEER_EXECUTABLE_PATH (direct binary path)
+process.env.PUPPETEER_CACHE_DIR =
+  process.env.PUPPETEER_CACHE_DIR || '/home/ubuntu/.cache/puppeteer';
+
+function findChromeFromCache(cacheDir: string): string | undefined {
+  const base = path.join(cacheDir, 'chrome-headless-shell');
+  if (!fs.existsSync(base)) return undefined;
+
+  // Expected layout:
+  // chrome-headless-shell/
+  //   linux-<version>/
+  //     chrome-headless-shell-linux64/
+  //       chrome-headless-shell
+  const versions = fs
+    .readdirSync(base)
+    .filter((n) => n.startsWith('linux-'))
+    .sort((a, b) => b.localeCompare(a, undefined, { numeric: true, sensitivity: 'base' }));
+
+  for (const v of versions) {
+    const candidate = path.join(base, v, 'chrome-headless-shell-linux64', 'chrome-headless-shell');
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return undefined;
+}
+
+const RESOLVED_CHROME_PATH =
+  process.env.PUPPETEER_EXECUTABLE_PATH ||
+  findChromeFromCache(process.env.PUPPETEER_CACHE_DIR!);
 
 export class SEOController {
   private serpApi = new SerpApiService();
@@ -144,7 +179,11 @@ export class SEOController {
 
   private async performTechnicalAudit(url: string) {
     try {
-      const browser = await puppeteer.launch({ headless: true });
+      const browser = await puppeteer.launch({
+        headless: 'new',
+        executablePath: RESOLVED_CHROME_PATH,
+        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+      });
       const page = await browser.newPage();
       
       await page.goto(url, { waitUntil: 'networkidle0' });
@@ -280,3 +319,4 @@ export class SEOController {
     return result.rows.length > 0;
   }
 }
+
